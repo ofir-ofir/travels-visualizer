@@ -254,313 +254,169 @@
 
   <script>
     // =========================================================================
-    // 1. TRIP DATA (15 Days Ordered Stops + Optional Alternatives)
+    // 1. INITIALIZE MAP, LAYERS & COLOR PALETTE
     // =========================================================================
-
     const LEG_COLORS = {
-      transit:  '#d97706', // Warm Amber / Orange (Airport & Transit days)
-      slovenia: '#16a34a', // Forest Green
-      venice:   '#2563eb', // Deep Blue
-      optional: '#9333ea'  // Purple
+      transit: '#d97706',   // Amber - airport & transit days
+      slovenia: '#16a34a',  // Green - Base 1 Slovenia (9 nights)
+      venice: '#2563eb',    // Blue - Base 2 Venice / Treviso (4 nights)
+      optional: '#9333ea'   // Purple - Optional / alternative stops
     };
 
-    const STOPS = [
-      {
-        id: 'd1', day: '1', date: '17.08', leg: 'transit', icon: '✈️',
-        name: 'שדה התעופה מרקו פולו (VCE) – נחיתה',
-        coords: [45.5053, 12.3519],
-        drive: 'לינה ~10 דק׳ מהטרמינל',
-        desc: 'נחיתה בוונציה בשעה 20:50, איסוף רכב שכור והגעה קצרה למלון ליד השדה ללילה ראשון רגוע.',
-        tags: ['נחיתה 20:50', 'איסוף רכב', 'לילה 1']
-      },
-      {
-        id: 'd2a', day: '2', date: '18.08', leg: 'transit', icon: '🏰',
-        name: 'טירת מירמארה (עצירת התרעננות)',
-        coords: [45.7025, 13.7124],
-        drive: '~1:20 שע׳ מוונציה',
-        desc: 'טירה לבנה מרשימה על קו הים ליד טריאסטה, גנים ירוקים ומוצלים, אגמונים עם ברווזים ושבילים שטוחים לעגלה.',
-        tags: ['עגלה נוחה', 'עצירת מעבר', 'מוצל']
-      },
-      {
-        id: 'd2b', day: '2', date: '18.08', leg: 'slovenia', icon: '🏡',
-        name: 'בסיס 1: סלובניה (בלד / רדובליצה)',
-        coords: [46.3320, 14.1650],
-        drive: '~1:15 שע׳ ממירמארה',
-        desc: 'בסיס הכוכב המרכזי שלכם ל-9 לילות (18.08–27.08). קרוב לכביש המהיר A2 ולכל האטרקציות במרחק קצר.',
-        tags: ['9 לילות', 'בסיס כוכב', 'ללא אריזות']
-      },
-      {
-        id: 'd3', day: '3', date: '19.08', leg: 'slovenia', icon: '🚣',
-        name: 'אגם בלד, האי וסטראז׳ה',
-        coords: [46.3636, 14.0938],
-        drive: '10–15 דק׳ מהבסיס',
-        desc: 'טיילת שטוחה סביב האגם, ברווזים, קינוח קרמשניט, שיט פלטנה ותצפית/מגלשות הרים בסטראז׳ה.',
-        tags: ['עגלה נוחה', 'שייט רגוע', 'מגלשות הרים']
-      },
-      {
-        id: 'd4a', day: '4', date: '20.08', leg: 'slovenia', icon: '🌊',
-        name: 'ערוץ וינטגאר (Vintgar Gorge)',
-        coords: [46.4020, 14.0720],
-        drive: '15–20 דק׳ מהבסיס',
-        desc: 'הליכה על גשרי עץ מעל נהר טורקיז צלול ומפלים קטנים (הזמנה מראש). מומלץ מנשא לבת שנתיים.',
-        tags: ['מנשא לבת 2', 'הזמנה מראש', 'טבע מדהים']
-      },
-      {
-        id: 'd4b', day: '4', date: '20.08', leg: 'slovenia', icon: '🐝',
-        name: 'העיר העתיקה רדובליצה',
-        coords: [46.3450, 14.1980],
-        drive: '15 דק׳ מוינטגאר',
-        desc: 'עיירה עתיקה וציורית עם מוזיאון הדבורים, כיכר מרכזית שקטה, מסעדות וגינת שעשועים נהדרת.',
-        tags: ['עגלה נוחה', 'שוק מקומי', 'גינת שעשועים']
-      },
-      {
-        id: 'd5', day: '5', date: '21.08', leg: 'slovenia', icon: '🦕',
-        name: 'פארק ארבורטום וולצ׳יי פוטוק',
-        coords: [46.1856, 14.6147],
-        drive: '30–35 דק׳ מהבסיס',
-        desc: 'פארק טבע ופרחים ענקי עם מדשאות, אגמונים, תערוכת דינוזאורים גדולים וגינות שעשועים מושקעות.',
-        tags: ['עגלה נוחה', 'דינוזאורים', 'גינות שעשועים']
-      },
-      {
-        id: 'd6', day: '6', date: '22.08', leg: 'slovenia', icon: '🏔️',
-        name: 'אגם בוהיני ורכבל הר ווגל',
-        coords: [46.2783, 13.8602],
-        drive: '35–40 דק׳ מהבסיס',
-        desc: 'אגם אלפיני צלול ורגוע, שכשוך רגליים ועלייה ברכבל סגור ונוח לתצפית פנורמית וגינה קטנה בפסגה.',
-        tags: ['עגלה נוחה', 'רכבל', 'טבע אלפיני']
-      },
-      {
-        id: 'd7', day: '7', date: '23.08', leg: 'slovenia', icon: '🐉',
-        name: 'לובליאנה: שוק מרכזי ופארק טיבולי',
-        coords: [46.0511, 14.5051],
-        drive: '35–40 דק׳ מהבסיס',
-        desc: 'מדרחוב נעים ובטוח, השוק המרכזי, גשר הדרקון ופיקניק + גינת שעשועים ענקית בפארק טיבולי.',
-        tags: ['עגלה נוחה', 'שוק מקומי', 'גינה ענקית']
-      },
-      {
-        id: 'd8', day: '8', date: '24.08', leg: 'slovenia', icon: '💧',
-        name: 'שמורת זלנצי ואגם יאסנה (קרנסקה גורה)',
-        coords: [46.4846, 13.7851],
-        drive: '45–50 דק׳ מהבסיס',
-        desc: 'גשרי עץ מעל מעיינות טורקיז בזלנצי, ואגם הררי קסום עם פסל היעל, מסלול שטוח וגינת שעשועים.',
-        tags: ['עגלה קלה/מנשא', 'טבע ייחודי', 'גינת שעשועים']
-      },
-      {
-        id: 'd9a', day: '9', date: '25.08', leg: 'slovenia', icon: '🐄',
-        name: 'רמת וליקה פלנינה',
-        coords: [46.2917, 14.6472],
-        drive: '50 דק׳ מהבסיס',
-        desc: 'בוקר אלפיני בכפר רועים ציורי עם בקתות עץ ומרחבי דשא פתוחים אליהם עולים ברכבל.',
-        tags: ['מנשא מומלץ', 'רכבל', 'מרחבים']
-      },
-      {
-        id: 'd9b', day: '9', date: '25.08', leg: 'slovenia', icon: '🛍️',
-        name: 'BTC City / Citypark לובליאנה',
-        coords: [46.0720, 14.5680],
-        drive: '45 דק׳ מוליקה פלנינה',
-        desc: 'יום הקניות המרכזי: מתחם ענק וממוזג עם חניה חינמית — Zara, Primark, H&M, Decathlon ועוד.',
-        tags: ['ממוזג', 'מחירים נוחים', 'עגלה נוחה']
-      },
-      {
-        id: 'd10', day: '10', date: '26.08', leg: 'slovenia', icon: '🦇',
-        name: 'מערת פוסטוינה וטירת פרדיאמה',
-        coords: [45.7830, 14.2038],
-        drive: '~1:10 שע׳ מהבסיס',
-        desc: 'רכבת תת-קרקעית במערת נטיפים ענקית וטירת אבירים דרמטית על מצוק (להביא בגד ארוך למערה).',
-        tags: ['רכבת במערה', 'קריר (10°)', 'אטרקציה מרכזית']
-      },
-      {
-        id: 'd11a', day: '11', date: '27.08', leg: 'transit', icon: '⭐',
-        name: 'פלמנובה (עיירת הכוכב – עצירת מעבר)',
-        coords: [45.9056, 13.3100],
-        drive: '~1:30 שע׳ מהבסיס בסלובניה',
-        desc: 'עיירה מבוצרת בצורת כוכב עם כיכר ענקית ושטוחה לריצה חופשית, גינת שעשועים ופיצריות מעולות.',
-        tags: ['עצירת מעבר', 'עגלה נוחה', 'גינת שעשועים']
-      },
-      {
-        id: 'd11b', day: '11', date: '27.08', leg: 'venice', icon: '🏡',
-        name: 'בסיס 2: ונטו (Mogliano / Preganziol)',
-        coords: [45.5625, 12.2356],
-        drive: '~1:10 שע׳ מפלמנובה',
-        desc: 'בסיס כפרי ושקט ל-4 לילות (27.08–31.08), אידיאלי לאגריטוריסמו עם בריכה ורכבת ישירה לוונציה.',
-        tags: ['4 לילות', 'בריכה מומלצת', 'רכבת לוונציה']
-      },
-      {
-        id: 'd12', day: '12', date: '28.08', leg: 'venice', icon: '🎭',
-        name: 'ונציה העתיקה (ריאלטו וסן מרקו)',
-        coords: [45.4300, 12.3385],
-        drive: '20–25 דק׳ ברכבת',
-        desc: 'רכבת ישירה לתחנת Santa Lucia, שייט בוואפורטו בתעלה הגדולה, גשר ריאלטו וכיכר סן מרקו.',
-        tags: ['מנשא לגשרים', 'רכבת ישירה', 'ואפורטו']
-      },
-      {
-        id: 'd13', day: '13', date: '29.08', leg: 'venice', icon: '🌿',
-        name: 'שמורת נהר הסילה וקסטלפרנקו ונטו',
-        coords: [45.6540, 12.2560],
-        drive: '15 דק׳ מבסיס 2',
-        desc: 'שבילי עץ שטוחים ומוצלים עם ברבורים וברווזים לאורך נהר הסילה ועיירה מוקפת חומה.',
-        tags: ['עגלה נוחה', 'מוצל ושטוח', 'טבע רגוע']
-      },
-      {
-        id: 'd14', day: '14', date: '30.08', leg: 'venice', icon: '🏝️',
-        name: 'האיים מוראנו ובוראנו',
-        coords: [45.4854, 12.4267],
-        drive: 'שייט בוואפורטו',
-        desc: 'ניפוח זכוכית במוראנו, בתים צבעוניים, רחובות שטוחים לעגלה וגינת שעשועים בבוראנו.',
-        tags: ['ואפורטו', 'עגלה נוחה', 'צבעוני']
-      },
-      {
-        id: 'd15a', day: '15', date: '31.08', leg: 'transit', icon: '🌳',
-        name: 'פארק סן ג׳וליאנו (Parco San Giuliano)',
-        coords: [45.4716, 12.2756],
-        drive: '10 דק׳ משדה"ת VCE',
-        desc: 'פארק ענק מול הלגונה עם מדשאות, שבילים וגינות שעשועים להוציא אנרגיה לפני טיסת הערב.',
-        tags: ['גינות שעשועים', 'עגלה נוחה', 'קרוב לשדה"ת']
-      },
-      {
-        id: 'd15b', day: '15', date: '31.08', leg: 'transit', icon: '🛫',
-        name: 'החזרת רכב והמראה מוונציה (VCE)',
-        coords: [45.5180, 12.3750],
-        drive: '10 דק׳ מהפארק',
-        desc: 'החזרת הרכב ישירות בטרמינל, צ׳ק-אין בנחת וטיסת חזור בשעה 22:05.',
-        tags: ['החזרת רכב', 'טיסה 22:05']
-      }
-    ];
-
-    const OPTIONAL_STOPS = [
-      {
-        id: 'opt-piran', icon: '🌊', name: 'פיראן (Piran) – החוף הסלובני',
-        coords: [45.5283, 13.5681], drive: '~1:40 שע׳ מהבסיס בסלובניה',
-        desc: 'עיירת חוף ונציאנית מקסימה עם טיילת ים. חלופה מעולה ליום 10 (במקום פוסטוינה).',
-        tags: ['אטרקציה חלופית', 'ים וטיילת', 'עגלה נוחה']
-      },
-      {
-        id: 'opt-noventa', icon: '🛒', name: 'Noventa di Piave Designer Outlet',
-        coords: [45.6766, 12.5364], drive: '35 דק׳ מבסיס 2',
-        desc: 'אאוטלט מותגי מעצבים פתוח בהנחות סוף עונה.',
-        tags: ['קניות מותגים', 'מתחם פתוח']
-      },
-      {
-        id: 'opt-rovinj', icon: '🏖️', name: 'רוביני (Rovinj), קרואטיה',
-        coords: [45.0812, 13.6387], drive: '~2:20 שע׳ מהבסיס בסלובניה',
-        desc: 'עיירת החוף המפורסמת בחצי האי איסטריה (חלופה עם מעבר גבול).',
-        tags: ['קרואטיה', 'ים וסמטאות']
-      },
-      {
-        id: 'opt-brdo', icon: '🦢', name: 'פארק ברדו (Brdo Park)',
-        coords: [46.2775, 14.3778], drive: '20 דק׳ מהבסיס בסלובניה',
-        desc: 'פארק אחוזה שקט ומטופח עם אגמים, ברווזים ושבילים מושלמים לעגלה.',
-        tags: ['עגלה נוחה מאוד', 'טבע רגוע']
-      },
-      {
-        id: 'opt-castelfranco', icon: '🧱', name: 'עיר החומה Castelfranco Veneto',
-        coords: [45.6710, 11.9270], drive: '30 דק׳ מבסיס 2',
-        desc: 'עיירה איטלקית היסטורית מוקפת חומה עם גן ציבורי נעים, בתי קפה ומדרחוב.',
-        tags: ['אטרקציה חלופית', 'עגלה נוחה']
-      }
-    ];
-
-    // =========================================================================
-    // 2. MAP INITIALIZATION (CARTO Voyager + User API Key)
-    // =========================================================================
-
     const map = L.map('map', {
-      center: [45.92, 13.45],
-      zoom: 8,
-      zoomControl: false
-    });
+      zoomControl: true,
+      scrollWheelZoom: true
+    }).setView([45.95, 13.4], 8);
 
-    L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5v6l_1_30ccbd4db2c07f7d6dd49388', {
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-      maxZoom: 20
-    }).addTo(map);
+    L.tileLayer(
+      'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5v6l_1_30ccbd4db2c07f7d6dd49388',
+      {
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+        maxZoom: 20
+      }
+    ).addTo(map);
 
-    L.control.zoom({ position: 'topleft' }).addTo(map);
-
-    // Layer Groups
     const routeLayer = L.layerGroup().addTo(map);
     const arrowLayer = L.layerGroup().addTo(map);
     const stopsLayer = L.layerGroup().addTo(map);
-    const optionalLayer = L.layerGroup(); // Hidden by default
+    const optionalLayer = L.layerGroup();
 
-    // Helper: Calculate accurate bearing angle (in degrees from North) for arrow rotation
-    function calculateBearing(fromLatLng, toLatLng) {
-      const toRad = d => (d * Math.PI) / 180;
-      const toDeg = r => (r * 180) / Math.PI;
-      const lat1 = toRad(fromLatLng[0]);
-      const lat2 = toRad(toLatLng[0]);
-      const dLon = toRad(toLatLng[1] - fromLatLng[1]);
-      const y = Math.sin(dLon) * Math.cos(lat2);
-      const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
-      return (toDeg(Math.atan2(y, x)) + 360) % 360;
+    // =========================================================================
+    // 2. STOPS DATA (SEPARATE EMOJI CIRCLE FOR EVERY STOP) & HELPER FUNCTIONS
+    // =========================================================================
+    const STOPS = [
+      { id: 'd1', day: '1', date: '17.08', leg: 'transit', icon: '✈️', name: 'נחיתה בוונציה (VCE) ולינת מעבר', coords: [45.5053, 12.3519], drive: 'כ-10 דק׳ למלון סמוך לשדה', desc: 'נחיתה ב-20:50, איסוף רכב שכור (כולל אישור מעבר לסלובניה ווינייטה) ולינה קצרה ליד שדה התעופה.', tags: ['נחיתה 20:50', 'השכרת רכב'] },
+      { id: 'd2a', day: '2', date: '18.08', leg: 'transit', icon: '🏰', name: 'טירת מירמארה (עצירת התרעננות)', coords: [45.7024, 13.7124], drive: 'כ-1:20 משדה״ת VCE', desc: 'טירה לבנה מרשימה על קו הים ליד טריאסטה, גנים מוצלים, אגמונים עם ברווזים ושבילים נוחים לעגלה.', tags: ['עגלה', 'עצירת מעבר', 'נוף לים'] },
+      { id: 'd2b', day: '2', date: '18.08', leg: 'slovenia', icon: '🏡', name: 'בסיס 1: בלד / רדובליצה (9 לילות)', coords: [46.3444, 14.1744], drive: 'כ-1:15 ממירמארה', desc: 'בסיס הכוכב המרכזי בסלובניה למשך 9 לילות. מיקום אידיאלי במרחק נסיעה קצר מאגמים, ערוצים וערים.', tags: ['בסיס כוכב 1', '9 לילות'] },
+      { id: 'd3', day: '3', date: '19.08', leg: 'slovenia', icon: '🏞️', name: 'אגם בלד ופארק השעשועים', coords: [46.3636, 14.0938], drive: 'כ-10 דק׳ מהבסיס', desc: 'טיילת סביב האגם, שייט בסירת פלטנה, עוגת קרם שניט וגני שעשועים מוצלים על שפת המים.', tags: ['עגלה', 'שייט', 'אגם'] },
+      { id: 'd4a', day: '4', date: '20.08', leg: 'slovenia', icon: '💧', name: 'ערוץ וינטגאר (Vintgar Gorge)', coords: [46.3917, 14.0844], drive: 'כ-15 דק׳ מהבסיס', desc: 'טיול בוקר קליל על גשרי עץ מעל נהר טורקיז שוצף ומפלים מרשימים (מומלץ להגיע מוקדם).', tags: ['מנשא', 'טבע', 'בוקר'] },
+      { id: 'd4b', day: '4', date: '20.08', leg: 'slovenia', icon: '🍫', name: 'רדובליצה העתיקה (מוזיאון הדבש)', coords: [46.3410, 14.1620], drive: 'כ-5 דק׳ מהבסיס', desc: 'עיירה עתיקה קסומה, כיכר יפה, גלידה מעולה וגינת שעשועים שקטה לאחה״צ.', tags: ['עגלה', 'עיירה עתיקה'] },
+      { id: 'd5', day: '5', date: '21.08', leg: 'slovenia', icon: '🚣', name: 'אגם בוהיני והר ווגל (Vogel)', coords: [46.2782, 13.8617], drive: 'כ-35 דק׳ מהבסיס', desc: 'אגם אלפיני פראי, עלייה ברכבל לתצפית מרהיבה על האלפים היוליאניים וזמן משחק במים.', tags: ['רכבל', 'עגלה', 'פיקניק'] },
+      { id: 'd6', day: '6', date: '22.08', leg: 'slovenia', icon: '🐉', name: 'לובליאנה העתיקה ופארק טיבולי', coords: [46.0511, 14.5051], drive: 'כ-40 דק׳ מהבסיס', desc: 'שוק האיכרים, גשר הדרקונים, עלייה בפוניקולר לטירה ופארק טיבולי הענק עם גינת שעשועים מדהימה.', tags: ['עגלה', 'שוק מקומי', 'גינות'] },
+      { id: 'd7', day: '7', date: '23.08', leg: 'slovenia', icon: '🦇', name: 'מערת פוסטוינה וטירת פרדיאמה', coords: [45.7830, 14.2038], drive: 'כ-1:10 מהבסיס', desc: 'נסיעה ברכבת תת-קרקעית במערת נטיפים ענקית וביקור בטירה הציורית הבנויה בתוך המצוק.', tags: ['רכבת', 'אטרקציה מרכזית'] },
+      { id: 'd8', day: '8', date: '24.08', leg: 'slovenia', icon: '⛰️', name: 'קרנסקה גורה ואגם יאסנה', coords: [46.4845, 13.7857], drive: 'כ-45 דק׳ מהבסיס', desc: 'נוף אלפיני דרמטי, אגם טורקיז נגיש לעגלה, פסל העז ומרחבי דשא נהדרים לילדים.', tags: ['עגלה', 'נוף אלפיני'] },
+      { id: 'd9a', day: '9', date: '25.08', leg: 'slovenia', icon: '🐄', name: 'וליקה פלנינה (Velika Planina)', coords: [46.2925, 14.6512], drive: 'כ-50 דק׳ מהבסיס', desc: 'רמה אלפינית ירוקה עם בקתות רועים מסורתיות, פרות חופשיות ורכבל חווייתי.', tags: ['רכבל', 'טבע אלפיני'] },
+      { id: 'd9b', day: '9', date: '25.08', leg: 'slovenia', icon: '🛍️', name: 'קניות ב-BTC City / Citypark', coords: [46.0660, 14.5440], drive: 'כ-45 דק׳ מוליקה פלנינה', desc: 'מתחם הקניות המרכזי של הטיול (ממוזג) בלובליאנה: Zara, Primark, H&M, Decathlon ועוד.', tags: ['יום קניות', 'ממוזג'] },
+      { id: 'd10', day: '10', date: '26.08', leg: 'slovenia', icon: '💦', name: 'פארק מים / יום רגוע בסלובניה', coords: [46.3690, 14.1150], drive: 'כ-10 דק׳ מהבסיס', desc: 'יום קליל של בריכות, ספא משפחתי או השלמת שווקים וגינות באזור בלד לפני המעבר לאיטליה.', tags: ['יום רגוע', 'בריכה'] },
+      { id: 'd11a', day: '11', date: '27.08', leg: 'transit', icon: '⭐', name: 'פלמנובה (Palmanova) – עצירת מעבר', coords: [45.9056, 13.3100], drive: 'כ-1:35 מבסיס 1', desc: 'עיירת הכוכב המבוצרת עם כיכר ענקית ובטוחה לריצה, גינת שעשועים מוצלת ופיצריות נהדרות.', tags: ['עצירת מעבר', 'עגלה', 'פיצה'] },
+      { id: 'd11b', day: '11', date: '27.08', leg: 'venice', icon: '🏠', name: 'בסיס 2: אזור ונציה / טרוויזו (4 לילות)', coords: [45.5620, 12.2380], drive: 'כ-1:10 מפלמנובה', desc: 'לינה נוחה ושקטה (Mogliano Veneto / Preganziol) עם חניה קלה וגישה מהירה לונציה ולטרוויזו.', tags: ['בסיס כוכב 2', '4 לילות'] },
+      { id: 'd12', day: '12', date: '28.08', leg: 'venice', icon: '🛶', name: 'ונציה – כיכר סן מרקו והתעלות', coords: [45.4342, 12.3385], drive: 'כ-25 דק׳ ברכבת/רכב מהבסיס', desc: 'הגעה נוחה בתחבורה ציבורית לוונציה, שייט ב-Vaporetto, גשר ריאלטו, גלידה וסמטאות.', tags: ['רכבת', 'שייט', 'מנשא/עגלה'] },
+      { id: 'd13', day: '13', date: '29.08', leg: 'venice', icon: '🌳', name: 'טרוויזו ופארק נהר סילה (Restera)', coords: [45.6669, 12.2430], drive: 'כ-20 דק׳ מהבסיס', desc: 'טיילת ירוקה ושטוחה לאורך נהר סילה, ברווזים, שוק מקומי, מדרחוב עתיק וגינות שעשועים.', tags: ['עגלה', 'פארק', 'רגוע'] },
+      { id: 'd14', day: '14', date: '30.08', leg: 'venice', icon: '🎨', name: 'האיים מוראנו ובוראנו', coords: [45.4854, 12.4167], drive: 'שייט מפונטה סביוני / ונציה', desc: 'צפייה בניפוח זכוכית במוראנו וטיול קליל בין הבתים הצבעוניים של בוראנו (נוח מאוד לעגלה).', tags: ['שייט', 'עגלה', 'צבעוני'] },
+      { id: 'd15a', day: '15', date: '31.08', leg: 'transit', icon: '🍦', name: 'יום אחרון קליל והתארגנות', coords: [45.5400, 12.2900], drive: 'באזור הבסיס', desc: 'בוקר רגוע, השלמות קניות קטנות בקניון סמוך, ארוחת צהריים איטלקית ואריזות.', tags: ['אריזות', 'יום אחרון'] },
+      { id: 'd15b', day: '15', date: '31.08', leg: 'transit', icon: '🛫', name: 'המראה מוונציה (VCE)', coords: [45.5053, 12.3650], drive: 'כ-15–20 דק׳ לשדה״ת', desc: 'החזרת רכב שכור בשדה התעופה והמראה חזרה לישראל בשעה 22:05.', tags: ['המראה 22:05', 'החזרת רכב'] }
+    ];
+
+    const OPTIONAL_STOPS = [
+      { id: 'opt1', leg: 'optional', icon: '🌊', name: 'פיראן (Piran) – חוף סלובני', coords: [45.5283, 13.5681], drive: 'כ-1:50 מבסיס 1', desc: 'עיירת חוף ונציאנית מקסימה עם טיילת ים ושקיעות מדהימות.', tags: ['אופציה', 'חוף'] },
+      { id: 'opt2', leg: 'optional', icon: '🛍️', name: 'Noventa di Piave Designer Outlet', coords: [45.6631, 12.5364], drive: 'כ-35 דק׳ מבסיס 2', desc: 'כפר אאוטלט פתוח ומטופח עם מותגים גדולים ופינות ישיבה.', tags: ['אופציה', 'קניות'] },
+      { id: 'opt3', leg: 'optional', icon: '🏛️', name: 'Cividale del Friuli', coords: [46.0933, 13.4316], drive: 'כ-1:15 מוונציה / מסלובניה', desc: 'חלופת עצירה קסומה על נהר טורקיז עם גשר אבן עתיק.', tags: ['אופציה', 'עצירת מעבר'] },
+      { id: 'opt4', leg: 'optional', icon: '🦢', name: 'שמורת Isola della Cona', coords: [45.7440, 13.5110], drive: 'כ-1:20 מבסיס 2', desc: 'שבילי עץ שטוחים, תצפיות ציפורים וסוסים חופשיים בטבע.', tags: ['אופציה', 'טבע'] },
+      { id: 'opt5', leg: 'optional', icon: '🌳', name: 'ארבורטום וולצ׳י פוטוק', coords: [46.1856, 14.6147], drive: 'כ-40 דק׳ מבסיס 1', desc: 'פארק ענק עם גינת שעשועים מרשימה, דינוזאורים ופרחים.', tags: ['אופציה', 'לילדים'] }
+    ];
+
+    function calculateBearing(from, to) {
+      const lat1 = (from[0] * Math.PI) / 180;
+      const lat2 = (to[0] * Math.PI) / 180;
+      const dLng = ((to[1] - from[1]) * Math.PI) / 180;
+      const y = Math.sin(dLng) * Math.cos(lat2);
+      const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+      return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
     }
 
-    // Helper: Build rotated inline SVG arrow icon
-    function createArrowIcon(color, bearingDeg, isHighlighted) {
-      const size = isHighlighted ? 26 : 18;
-      const opacity = isHighlighted ? 1 : 0.72;
-      // SVG triangle points UP (0 deg = North)
-      const svg = `
-        <svg width="${size}" height="${size}" viewBox="0 0 24 24"
-             style="transform: rotate(${bearingDeg}deg); opacity: ${opacity}; filter: drop-shadow(0 1px 2px rgba(255,255,255,0.95));">
-          <path d="M12 2 L20 20 L12 15.5 L4 20 Z" fill="${color}" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/>
-        </svg>`;
+    function createArrowIcon(color, bearing, isHighlighted) {
+      const size = isHighlighted ? 22 : 16;
+      const opacity = isHighlighted ? 1 : 0.8;
       return L.divIcon({
         className: 'arrow-icon-wrap',
-        html: svg,
+        html: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="transform: rotate(${bearing}deg); opacity:${opacity};">
+                 <path d="M12 2L20 20L12 16L4 20L12 2Z" fill="${color}" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+               </svg>`,
         iconSize: [size, size],
         iconAnchor: [size / 2, size / 2]
       });
     }
 
-    // Helper: Build compact day-number badge for each route segment
-    function createDayBadgeIcon(dayLabel, color, state = 'default') {
-      const isHighlighted = state === 'highlighted';
-      const isDimmed = state === 'dimmed';
-      const styleAttr = isHighlighted
-        ? `background:${color}; border-color:#ffffff;`
+    function createDayBadgeIcon(dayLabel, color, state) {
+      const cls = state === 'highlighted' ? 'highlighted' : state === 'dimmed' ? 'dimmed' : '';
+      const style = state === 'highlighted'
+        ? `background:${color}; border-color:${color};`
         : `border-color:${color}; color:${color};`;
-      const cls = `seg-day-badge ${isHighlighted ? 'highlighted' : ''} ${isDimmed ? 'dimmed' : ''}`;
       return L.divIcon({
         className: 'seg-day-badge-wrap',
-        html: `<div class="${cls}" style="${styleAttr}">${dayLabel}</div>`,
+        html: `<span class="seg-day-badge ${cls}" style="${style}">${dayLabel}</span>`,
         iconSize: [44, 18],
         iconAnchor: [22, 9]
       });
     }
 
-    // Helper: Build rich tooltip HTML
-    function buildTooltip(stop, isOptional = false) {
-      const headerColor = isOptional ? LEG_COLORS.optional : LEG_COLORS[stop.leg];
-      const badgeText = isOptional ? 'אופציה נוספת' : `יום ${stop.day} • ${stop.date}`;
+    function buildTooltip(stop, isOptional) {
+      const headerBg = isOptional ? LEG_COLORS.optional : LEG_COLORS[stop.leg];
+      const subtitle = isOptional ? 'אטרקציה חלופית / נוספת' : `יום ${stop.day} • ${stop.date}`;
+      const tagsHtml = (stop.tags || []).map(t =>
+        `<span style="display:inline-block;padding:1px 6px;border-radius:9999px;background:#f1f5f9;border:1px solid #e2e8f0;font-size:10px;font-weight:700;color:#334155;">${t}</span>`
+      ).join(' ');
       return `
         <div>
-          <div style="background:${headerColor}" class="text-white px-3 py-1.5 flex items-center justify-between gap-2">
-            <span class="font-bold text-xs">${stop.name}</span>
+          <div style="background:${headerBg};color:#fff;padding:7px 10px;font-weight:800;font-size:12px;">
+            <div style="font-size:10px;opacity:.9;font-weight:600;">${subtitle}</div>
+            <div>${stop.icon || ''} ${stop.name}</div>
           </div>
-          <div class="p-2.5 space-y-1">
-            <div class="text-[10px] font-bold text-slate-500">${badgeText}</div>
-            <p class="text-[11px] text-slate-700 leading-snug">${stop.desc}</p>
-            <div class="text-[10px] font-semibold text-slate-500">🚗 ${stop.drive}</div>
+          <div style="padding:8px 10px;font-size:11px;line-height:1.45;color:#334155;">
+            <div style="margin-bottom:5px;">${stop.desc}</div>
+            <div style="font-size:10.5px;color:#0f172a;margin-bottom:6px;"><strong>🚗 נסיעה:</strong> ${stop.drive}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:4px;">${tagsHtml}</div>
           </div>
         </div>
       `;
     }
 
     // =========================================================================
-    // 3. BUILD DASHED ROUTE SEGMENTS + DIRECTIONAL ARROWS + DAY BADGES
+    // 3. BUILD STAR-TRIP ROUTE SEGMENTS + DIRECTIONAL ARROWS + DAY BADGES
     // =========================================================================
+
+    const ROUTE_EDGES = [
+      // 1. Transit IN (Day 2)
+      { from: 'd1',   to: 'd2a',  day: 'יום 2',  color: LEG_COLORS.transit },
+      { from: 'd2a',  to: 'd2b',  day: 'יום 2',  color: LEG_COLORS.transit },
+
+      // 2. Star trips from Base 1: Slovenia / Bled-Radovljica (Days 3–10)
+      { from: 'd2b',  to: 'd3',   day: 'יום 3',  color: LEG_COLORS.slovenia },
+      { from: 'd2b',  to: 'd4a',  day: 'יום 4',  color: LEG_COLORS.slovenia },
+      { from: 'd4a',  to: 'd4b',  day: 'יום 4',  color: LEG_COLORS.slovenia },
+      { from: 'd2b',  to: 'd5',   day: 'יום 5',  color: LEG_COLORS.slovenia },
+      { from: 'd2b',  to: 'd6',   day: 'יום 6',  color: LEG_COLORS.slovenia },
+      { from: 'd2b',  to: 'd7',   day: 'יום 7',  color: LEG_COLORS.slovenia },
+      { from: 'd2b',  to: 'd8',   day: 'יום 8',  color: LEG_COLORS.slovenia },
+      { from: 'd2b',  to: 'd9a',  day: 'יום 9',  color: LEG_COLORS.slovenia },
+      { from: 'd9a',  to: 'd9b',  day: 'יום 9',  color: LEG_COLORS.slovenia },
+      { from: 'd2b',  to: 'd10',  day: 'יום 10', color: LEG_COLORS.slovenia },
+
+      // 3. Transit to Italy (Day 11)
+      { from: 'd2b',  to: 'd11a', day: 'יום 11', color: LEG_COLORS.transit },
+      { from: 'd11a', to: 'd11b', day: 'יום 11', color: LEG_COLORS.transit },
+
+      // 4. Star trips from Base 2: Venice / Treviso (Days 12–14)
+      { from: 'd11b', to: 'd12',  day: 'יום 12', color: LEG_COLORS.venice },
+      { from: 'd11b', to: 'd13',  day: 'יום 13', color: LEG_COLORS.venice },
+      { from: 'd11b', to: 'd14',  day: 'יום 14', color: LEG_COLORS.venice },
+
+      // 5. Transit OUT (Day 15)
+      { from: 'd11b', to: 'd15a', day: 'יום 15', color: LEG_COLORS.transit },
+      { from: 'd15a', to: 'd15b', day: 'יום 15', color: LEG_COLORS.transit }
+    ];
+
+    const stopById = {};
+    STOPS.forEach(s => { stopById[s.id] = s; });
 
     const segments = []; // { fromId, toId, color, bearing, dayLabel, polyline, arrowMarker, dayBadgeMarker }
 
-    for (let i = 0; i < STOPS.length - 1; i++) {
-      const from = STOPS[i];
-      const to = STOPS[i + 1];
+    ROUTE_EDGES.forEach(edge => {
+      const from = stopById[edge.from];
+      const to = stopById[edge.to];
+      if (!from || !to) return;
 
-      // Determine segment color based on leg
-      const segColor = (from.leg === 'transit' || to.leg === 'transit')
-        ? LEG_COLORS.transit
-        : LEG_COLORS[to.leg] || LEG_COLORS.slovenia;
+      const segColor = edge.color;
 
       // Default dashed polyline
       const polyline = L.polyline([from.coords, to.coords], {
@@ -575,7 +431,7 @@
       const midLat = (from.coords[0] + to.coords[0]) / 2;
       const midLng = (from.coords[1] + to.coords[1]) / 2;
       const bearing = calculateBearing(from.coords, to.coords);
-      const dayLabel = `יום ${to.day}`;
+      const dayLabel = edge.day;
 
       const arrowMarker = L.marker([midLat, midLng], {
         icon: createArrowIcon(segColor, bearing, false),
@@ -599,7 +455,7 @@
         arrowMarker,
         dayBadgeMarker
       });
-    }
+    });
 
     // =========================================================================
     // 4. BUILD STOP MARKERS & SIDEBAR LIST

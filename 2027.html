@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>מפת טיול אינטראקטיבית | סלובניה ואזור ונציה 2027</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Heebo & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet.js CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    * {
+      font-family: 'Heebo', sans-serif;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      background-color: #f8fafc;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* Custom Scrollbar for Sidebar */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 8px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 8px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Custom Marker Styles */
+    .custom-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      color: white;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.28);
+      border: 2.5px solid #ffffff;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      cursor: pointer;
+    }
+    .custom-marker:hover {
+      transform: scale(1.18);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.4);
+      z-index: 1000 !important;
+    }
+    .marker-base {
+      border: 3px solid #fef08a;
+      box-shadow: 0 0 0 4px rgba(15, 23, 42, 0.15), 0 6px 16px rgba(15, 23, 42, 0.35);
+    }
+    .marker-optional {
+      border: 2.5px dashed #7c3aed !important;
+      background-color: #f5f3ff !important;
+      color: #6d28d9 !important;
+      box-shadow: 0 3px 10px rgba(109, 40, 217, 0.22);
+    }
+    .marker-active-pulse {
+      animation: pulse-ring 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+      70% { box-shadow: 0 0 0 14px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    /* Moving Car Icon */
+    .car-marker-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      background: #0f172a;
+      color: #fbbf24;
+      border: 3px solid #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.45);
+      font-size: 19px;
+      z-index: 2000 !important;
+    }
+
+    /* Custom Rich Leaflet Tooltip */
+    .leaflet-tooltip.rich-tooltip {
+      background: rgba(255, 255, 255, 0.98);
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 0;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.18);
+      color: #0f172a;
+      direction: rtl;
+      text-align: right;
+      white-space: normal;
+      min-width: 245px;
+      max-width: 290px;
+      overflow: hidden;
+      backdrop-filter: blur(8px);
+    }
+    .leaflet-tooltip.rich-tooltip::before {
+      display: none;
+    }
+
+    /* Animated Route Line Glow */
+    .active-route-glow {
+      filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.55));
+    }
+
+    /* Sidebar Slide Transitions */
+    #sidebar {
+      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    @media (max-width: 768px) {
+      #sidebar.closed {
+        transform: translateX(105%);
+      }
+    }
+
+    /* Range Slider Styling */
+    input[type=range].timeline-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type=range].timeline-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #059669;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.3);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen bg-slate-50 text-slate-900">
+
+  <!-- Top Header Bar -->
+  <header class="z-30 flex items-center justify-between px-4 py-2.5 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm shrink-0">
+    <div class="flex items-center gap-3">
+      <button id="toggleSidebarBtn" class="md:hidden p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition" aria-label="פתח תפריט">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-md text-lg">
+        🗺️
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-extrabold text-slate-900 leading-tight">
+          סלובניה ואזור ונציה | טיול משפחתי 2027
+        </h1>
+        <p class="text-[11px] sm:text-xs text-slate-500 font-medium">
+          17.08–31.08.2027 • 15 ימים (2 בסיסים) • הורים + בן 4 ובת 2
+        </p>
+      </div>
+    </div>
+
+    <!-- Legend / Quick Filter Pills (Desktop) -->
+    <div class="hidden lg:flex items-center gap-2 text-xs font-medium">
+      <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+        <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> נחיתה / המראה
+      </span>
+      <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> בסיס 1: סלובניה (9 לילות)
+      </span>
+      <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-50 text-sky-800 border border-sky-200">
+        <span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span> בסיס 2: ונציה/ונטו (4 לילות)
+      </span>
+    </div>
+
+    <!-- Optional Layer Quick Toggle -->
+    <button id="headerOptionalToggle" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-violet-50 border-violet-200 text-violet-700 hover:bg-violet-100">
+      <span id="optionalDot" class="w-2.5 h-2.5 rounded-full bg-violet-300 transition"></span>
+      <span class="hidden sm:inline">אטרקציות נוספות</span>
+      <span class="sm:hidden">אופציות</span>
+    </button>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="relative flex flex-1 overflow-hidden">
+
+    <!-- Collapsible Right Sidebar (Itinerary & Filters) -->
+    <aside id="sidebar" class="z-20 fixed md:static inset-y-0 right-0 w-[320px] sm:w-[350px] bg-white border-l border-slate-200 shadow-xl md:shadow-none flex flex-col shrink-0">
+      <!-- Sidebar Tabs -->
+      <div class="flex border-b border-slate-200 bg-slate-50/70 p-1.5 gap-1">
+        <button data-tab="itinerary" class="tab-btn flex-1 py-2 text-xs font-bold rounded-xl bg-white text-slate-900 shadow-sm transition">
+          📅 לו"ז יומי (1–15)
+        </button>
+        <button data-tab="filters" class="tab-btn flex-1 py-2 text-xs font-bold rounded-xl text-slate-600 hover:bg-white/60 transition">
+          🎛️ שכבות וסינון
+        </button>
+      </div>
+
+      <!-- Tab Content: Day-by-Day Itinerary -->
+      <div id="tab-itinerary" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2">
+        <!-- Populated by JavaScript -->
+      </div>
+
+      <!-- Tab Content: Layers & Filters -->
+      <div id="tab-filters" class="hidden flex-1 overflow-y-auto custom-scroll p-4 space-y-5">
+        <div class="space-y-3">
+          <h3 class="text-xs font-extrabold uppercase tracking-wide text-slate-400">שכבות מפה</h3>
+
+          <label class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-slate-100 transition">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg">🛣️</span>
+              <div>
+                <div class="text-sm font-bold text-slate-800">המסלול הראשי</div>
+                <div class="text-[11px] text-slate-500">קווי הנסיעה בין כל הימים</div>
+              </div>
+            </div>
+            <input type="checkbox" id="toggleMainRoute" checked class="w-4 h-4 accent-emerald-600 rounded" />
+          </label>
+
+          <label class="flex items-center justify-between p-3 rounded-2xl bg-violet-50/70 border border-violet-200 cursor-pointer hover:bg-violet-50 transition">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg">✨</span>
+              <div>
+                <div class="text-sm font-bold text-violet-900">אטרקציות נוספות (אופציונליות)</div>
+                <div class="text-[11px] text-violet-600">חלופות מחוץ לתכנית שנבחרה</div>
+              </div>
+            </div>
+            <input type="checkbox" id="toggleOptional" class="w-4 h-4 accent-violet-600 rounded" />
+          </label>
+        </div>
+
+        <div class="space-y-2.5">
+          <h3 class="text-xs font-extrabold uppercase tracking-wide text-slate-400">סינון לפי קטגוריה</h3>
+          <div id="categoryFilters" class="grid grid-cols-2 gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5 leading-relaxed">
+          <div class="font-bold flex items-center gap-1.5">💡 טיפ לשימוש במפה:</div>
+          <p>עברו עם העכבר מעל כל סמן במפה כדי לראות תיאור קצר, זמני נסיעה והתאמה לעגלה/מנשא. לחיצה על סמן תפתח כרטיס מידע מפורט.</p>
+        </div>
+      </div>
+
+      <!-- Compact Summary Footer inside Sidebar -->
+      <div class="p-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-[11px] text-slate-600">
+        <span>✈️ הגעה: 17.08 (20:50)</span>
+        <span>✈️ חזרה: 31.08 (22:05)</span>
+      </div>
+    </aside>
+
+    <!-- Map Container -->
+    <main class="relative flex-1 h-full">
+      <div id="map"></div>
+
+      <!-- Floating Detail Drawer (opens when clicking a marker) -->
+      <div id="detailPanel" class="hidden z-20 absolute top-4 left-4 w-[calc(100%-2rem)] sm:w-[340px] max-h-[calc(100%-120px)] overflow-y-auto custom-scroll bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200 p-4 transition-all">
+        <div class="flex items-start justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2.5">
+            <div id="dpIcon" class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shadow-sm shrink-0"></div>
+            <div>
+              <span id="dpBadge" class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mb-1"></span>
+              <h2 id="dpTitle" class="text-base font-extrabold text-slate-900 leading-snug"></h2>
+            </div>
+          </div>
+          <button id="closeDetailBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+
+        <p id="dpDesc" class="text-sm text-slate-700 leading-relaxed mb-3"></p>
+
+        <div id="dpMeta" class="space-y-2 mb-3 text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100"></div>
+
+        <div id="dpTags" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Floating Active Day Banner -->
+      <div id="activeDayBanner" class="hidden z-10 absolute top-4 right-4 bg-white/92 backdrop-blur px-4 py-2 rounded-2xl shadow-lg border border-slate-200 flex items-center gap-3 pointer-events-none">
+        <span id="adbDot" class="w-3 h-3 rounded-full bg-emerald-500"></span>
+        <div>
+          <div id="adbTitle" class="text-xs font-extrabold text-slate-900"></div>
+          <div id="adbSubtitle" class="text-[11px] text-slate-500"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Floating Playback & Timeline Control Bar -->
+      <div class="z-20 absolute bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-3xl bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl shadow-2xl p-3 sm:px-4">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+          <!-- Play / Pause / Reset Controls -->
+          <div class="flex items-center justify-between sm:justify-start gap-2 shrink-0">
+            <div class="flex items-center gap-1.5">
+              <button id="playPauseBtn" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                <span id="playIcon">▶</span>
+                <span id="playText">הפעל מסלול</span>
+              </button>
+              <button id="resetBtn" title="אפס מסלול" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                ↺
+              </button>
+            </div>
+
+            <!-- Speed Control -->
+            <div class="flex items-center gap-1.5 text-[11px] text-slate-500 mr-1">
+              <span>מהירות:</span>
+              <select id="speedSelect" class="bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-slate-700 outline-none cursor-pointer">
+                <option value="0.6">איטי</option>
+                <option value="1" selected>רגיל</option>
+                <option value="1.8">מהיר</option>
+                <option value="3">סופר</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Day Scrubber Slider -->
+          <div class="flex-1 flex flex-col gap-1">
+            <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
+              <span id="timelineLabel">כל המסלול (ימים 1–15)</span>
+              <span id="timelineDate" class="text-slate-400">17.08–31.08.2027</span>
+            </div>
+            <input id="daySlider" type="range" min="0" max="15" value="0" class="w-full timeline-slider" />
+            <div class="flex justify-between text-[9px] text-slate-400 font-medium px-0.5">
+              <span>הכל</span>
+              <span>י1</span>
+              <span>י3</span>
+              <span>י5</span>
+              <span>י7</span>
+              <span>י9</span>
+              <span>י11</span>
+              <span>י13</span>
+              <span>י15</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DATA DEFINITIONS (Main Itinerary, Coordinates, Bases & Optional Layer)
+    // =========================================================================
+
+    const CATEGORIES = {
+      base:     { label: 'בסיס לינה / שדה"ת', icon: '🏨', color: '#0f172a', bg: '#f1f5f9' },
+      nature:   { label: 'טבע ואגמים',       icon: '🌲', color: '#059669', bg: '#ecfdf5' },
+      park:     { label: 'פארקים ושעשועים',   icon: '🛝', color: '#16a34a', bg: '#f0fdf4' },
+      city:     { label: 'עיר ושוק מקומי',    icon: '🏛️', color: '#0284c7', bg: '#f0f9ff' },
+      shopping: { label: 'קניות',             icon: '🛍️', color: '#db2777', bg: '#fdf2f8' },
+      stopover: { label: 'עצירת התרעננות',    icon: '☕', color: '#d97706', bg: '#fffbeb' }
+    };
+
+    const BASE_COLORS = {
+      airport: '#f59e0b', // Warm Amber
+      slovenia: '#059669', // Emerald / Sage Green
+      venice: '#0284c7' // Ocean Blue
+    };
+
+    // Main Bases & Airport
+    const BASES = {
+      vce: {
+        id: 'base-vce',
+        name: 'שדה התעופה מרקו פולו (VCE)',
+        coords: [45.5053, 12.3519],
+        category: 'base',
+        day: 1,
+        date: '17.08 / 31.08',
+        time: 'נחיתה 20:50 • המראה 22:05',
+        desc: 'נקודת ההתחלה והסיום של הטיול. איסוף רכב שכור (סטיישן/SUV) בערב הנחיתה והחזרה ישירות בטרמינל ביום האחרון.',
+        drive: 'לילה ראשון במרחק ~10 דק׳',
+        badges: ['איסוף רכב', 'לילה 1 סמוך', 'טיסת ערב']
+      },
+      night1: {
+        id: 'base-n1',
+        name: 'לילה 1: אזור Mestre / Marcon',
+        coords: [45.535, 12.285],
+        category: 'base',
+        day: 1,
+        date: '17.08.2027 (לילה 1)',
+        time: 'הגעה בערב ולינה',
+        desc: 'מלון נוח וקרוב לשדה התעופה כדי להגיע מיד לישון אחרי הנחיתה (20:50) בלי נהיגה ארוכה בלילה.',
+        drive: '~10 דק׳ משדה התעופה VCE',
+        badges: ['חניה נוחה', 'לילה מעבר']
+      },
+      sloveniaBase: {
+        id: 'base-slo',
+        name: 'בסיס 1: סלובניה (Radovljica / Lesce / Bled)',
+        coords: [46.3447, 14.1743],
+        category: 'base',
+        day: 2,
+        date: '18.08–27.08 (9 לילות)',
+        time: 'בסיס כוכב מרכזי',
+        desc: 'מיקום מושלם על כביש הגישה המהיר (A2) שמחבר את כל האגמים, לובליאנה, פארקי הטבע והרי האלפים במרחק 10–60 דקות.',
+        drive: 'בסיס הבית ל-9 לילות',
+        badges: ['דירת נופש/בריכה', 'מיקום מרכזי', 'ללא אריזות']
+      },
+      veniceBase: {
+        id: 'base-ven',
+        name: 'בסיס 2: ונטו (Mogliano Veneto / Preganziol / Treviso)',
+        coords: [45.561, 12.238],
+        category: 'base',
+        day: 11,
+        date: '27.08–31.08 (4 לילות)',
+        time: 'בסיס כוכב כפרי',
+        desc: 'אזור ירוק ושקט עם אגריטוריסמו (חוות כפריות עם בריכה ודשא), חניה חינמית ורכבת ישירה ומהירה לתוך ונציה (20–30 דק׳).',
+        drive: '~15 דק׳ משדה התעופה VCE',
+        badges: ['בריכה מומלצת', 'רכבת לוונציה', 'קרוב לשדה"ת']
+      }
+    };
+
+    // Day-by-Day Main Attractions (15 Days)
+    const DAYS_DATA = [
+      {
+        day: 1, date: '17.08.2027', weekday: 'ג׳', baseType: 'airport',
+        title: 'נחיתה בוונציה ולילה ראשון',
+        summary: 'איסוף רכב ב-VCE ושינה במלון סמוך.',
+        waypoints: [BASES.vce.coords, BASES.night1.coords],
+        places: [
+          {
+            id: 'd1-vce', name: 'נחיתה בשדה התעופה ונציה (VCE)', coords: BASES.vce.coords,
+            category: 'base', time: '20:50', drive: 'נקודת מוצא',
+            desc: 'נחיתה בטיסת הערב, מעבר ביקורת גבולות, איסוף מזוודות ולקיחת הרכב השכור.',
+            badges: ['איסוף רכב', 'וינייטה לסלובניה אונליין']
+          },
+          {
+            id: 'd1-hotel', name: 'הגעה ללילה ראשון (Mestre / Marcon)', coords: BASES.night1.coords,
+            category: 'base', time: '21:45', drive: '10–15 דק׳ מהשדה',
+            desc: 'התמקמות מהירה ומנוחה לקראת היציאה לסלובניה מחר בבוקר.',
+            badges: ['לינה שקטה', 'חניה']
+          }
+        ]
+      },
+      {
+        day: 2, date: '18.08.2027', weekday: 'ד׳', baseType: 'slovenia',
+        title: 'מעבר לסלובניה + טירת מירמארה',
+        summary: 'עצירת התרעננות קסומה על הים והתמקמות בבסיס.',
+        waypoints: [BASES.night1.coords, [45.7025, 13.7124], BASES.sloveniaBase.coords],
+        places: [
+          {
+            id: 'd2-miramare', name: 'טירת מירמארה (Castello di Miramare)', coords: [45.7025, 13.7124],
+            category: 'stopover', time: '10:30–13:30', drive: '~1:20 שע׳ מוונציה',
+            desc: 'טירה לבנה מרשימה ממש על המים ליד טריאסטה, מוקפת גנים ירוקים מוצלים, אגמונים עם ברווזים ושבילים שטוחים מעולים לעגלה.',
+            badges: ['עגלה נוחה', 'מוצל ונעים', 'גינת שעשועים']
+          }
+        ]
+      },
+      {
+        day: 3, date: '19.08.2027', weekday: 'ה׳', baseType: 'slovenia',
+        title: 'אגם בלד והר סטראז׳ה',
+        summary: 'טיילת שטוחה סביב האגם, שיט פלטנה ומגלשות הרים.',
+        waypoints: [BASES.sloveniaBase.coords, [46.3636, 14.0938], [46.357, 14.106], BASES.sloveniaBase.coords],
+        places: [
+          {
+            id: 'd3-bled', name: 'אגם בלד (Lake Bled)', coords: [46.3636, 14.0938],
+            category: 'nature', time: '09:00–13:00', drive: '10–15 דק׳ מהבסיס',
+            desc: 'הליכה נינוחה על הטיילת השטוחה סביב האגם, האכלת ברווזים, קינוח קרמשניט ושיט בסירת פלטנה מסורתית לאי.',
+            badges: ['עגלה נוחה', 'נוף אגדי', 'שייט רגוע']
+          },
+          {
+            id: 'd3-straza', name: 'תצפית ומגלשות הרים Straža', coords: [46.357, 14.106],
+            category: 'park', time: '16:00–18:00', drive: '10 דק׳ מהבסיס',
+            desc: 'רכבל קצר לתצפית פנורמית על אגם בלד והטירה, ומגלשות הרים מהנות (מתאים לגיל 4 בליווי הורה).',
+            badges: ['מגלשות הרים', 'רכבל', 'תצפית']
+          }
+        ]
+      },
+      {
+        day: 4, date: '20.08.2027', weekday: 'ו׳', baseType: 'slovenia',
+        title: 'ערוץ וינטגאר והעיירה רדובליצה',
+        summary: 'גשרי עץ מעל מי טורקיז ושוק יום שישי מקומי.',
+        waypoints: [BASES.sloveniaBase.coords, [46.3917, 14.0842], [46.3447, 14.1743]],
+        places: [
+          {
+            id: 'd4-vintgar', name: 'ערוץ וינטגאר (Vintgar Gorge)', coords: [46.3917, 14.0842],
+            category: 'nature', time: '08:30–11:30', drive: '15–20 דק׳ מהבסיס',
+            desc: 'הליכה מרשימה על גשרי עץ מעל נהר טורקיז צלול ומפלים קטנים. חובה להזמין כרטיסים מראש.',
+            badges: ['מנשא לבת 2', 'הזמנה מראש', 'טבע עוצמתי']
+          },
+          {
+            id: 'd4-rado', name: 'העיר העתיקה של רדובליצה (Radovljica)', coords: [46.3447, 14.1743],
+            category: 'city', time: '16:00–18:30', drive: 'בצמוד לבסיס',
+            desc: 'עיירה צבעונית וקסומה עם שוק יום שישי / אירועי קיץ, מוזיאון הדבורים וגינת שעשועים נהדרת.',
+            badges: ['שוק מקומי', 'גינת שעשועים', 'עגלה נוחה']
+          }
+        ]
+      },
+      {
+        day: 5, date: '21.08.2027', weekday: 'ש׳', baseType: 'slovenia',
+        title: 'פארק ארבורטום והדינוזאורים',
+        summary: 'גן עדן ענק לגילאי 2 ו-4 עם דינוזאורים וגינות שעשועים.',
+        waypoints: [BASES.sloveniaBase.coords, [46.1859, 14.6119], BASES.sloveniaBase.coords],
+        places: [
+          {
+            id: 'd5-arboretum', name: 'פארק Arboretum Volčji Potok', coords: [46.1859, 14.6119],
+            category: 'park', time: '09:30–14:30', drive: '30–35 דק׳ מהבסיס',
+            desc: 'פארק טבע ופרחים ענקי ומטופח עם מדשאות לפיקניק, אגמונים, תערוכת דינוזאורים גדולים וגינות שעשועים מושקעות.',
+            badges: ['עגלה נוחה', 'גינות שעשועים', 'דינוזאורים']
+          }
+        ]
+      },
+      {
+        day: 6, date: '22.08.2027', weekday: 'א׳', baseType: 'slovenia',
+        title: 'אגם בוהיני ורכבל הר ווגל',
+        summary: 'טבע אלפיני פראי, שכשוך במים ונוף מדהים מלמעלה.',
+        waypoints: [BASES.sloveniaBase.coords, [46.278, 13.864], [46.271, 13.816], BASES.sloveniaBase.coords],
+        places: [
+          {
+            id: 'd6-bohinj', name: 'אגם בוהיני (Lake Bohinj)', coords: [46.278, 13.864],
+            category: 'nature', time: '09:30–12:00', drive: '35–40 דק׳ מהבסיס',
+            desc: 'אגם אלפיני צלול ורגוע יותר מבלד, מוקף הרים ירוקים — נהדר להליכה קלה ולשכשוך רגליים.',
+            badges: ['עגלה נוחה', 'מים צלולים', 'פיקניק']
+          },
+          {
+            id: 'd6-vogel', name: 'רכבל הר ווגל (Mt. Vogel)', coords: [46.271, 13.816],
+            category: 'nature', time: '12:30–15:30', drive: '10 דק׳ מבוהיני',
+            desc: 'עלייה ברכבל סגור ונוח לתצפית פנורמית מהממת על הרי היוליאנים וגינת שעשועים קטנה בפסגה.',
+            badges: ['רכבל', 'גינת שעשועים', 'נוף פנורמי']
+          }
+        ]
+      },
+      {
+        day: 7, date: '23.08.2027', weekday: 'ב׳', baseType: 'slovenia',
+        title: 'לובליאנה: שוק מרכזי ופארק טיבולי',
+        summary: 'בירת סלובניה התוססת, שיט בנהר ופיקניק בפארק ענק.',
+        waypoints: [BASES.sloveniaBase.coords, [46.0511, 14.5051], [46.0545, 14.4962], BASES.sloveniaBase.coords],
+        places: [
+          {
+            id: 'd7-lju', name: 'לובליאנה – שוק מרכזי ועיר עתיקה', coords: [46.0511, 14.5051],
+            category: 'city', time: '09:30–13:00', drive: '35–40 דק׳ מהבסיס',
+            desc: 'מדרחוב נקי ובטוח לילדים, השוק המרכזי הצבעוני, גשר הדרקון ושיט קצר בנהר הליובליאניצה.',
+            badges: ['שוק מקומי', 'עגלה נוחה', 'שיט בנהר']
+          },
+          {
+            id: 'd7-tivoli', name: 'פארק טיבולי (Tivoli Park)', coords: [46.0545, 14.4962],
+            category: 'park', time: '14:30–17:30', drive: '5 דק׳ מהמרכז',
+            desc: 'הפארק העירוני הגדול בלובליאנה — מדשאות מוצלות, שדרות עצים וגינת שעשועים ענקית ומושקעת.',
+            badges: ['גינת שעשועים ענקית', 'עגלה נוחה', 'מוצל']
+          }
+        ]
+      },
+      {
+        day: 8, date: '24.08.2027', weekday: 'ג׳', baseType: 'slovenia',
+        title: 'זלנצי, קרנסקה גורה ואגם יאסנה',
+        summary: 'שמורת מעיינות טורקיז ואגם הררי קסום עם פסל היעל.',
+        waypoints: [BASES.sloveniaBase.coords, [46.4926, 13.7376], [46.477, 13.784], BASES.sloveniaBase.coords],
+        places: [
+          {
+            id: 'd8-zelenci', name: 'שמורת הטבע זלנצי (Zelenci)', coords: [46.4926, 13.7376],
+            category: 'nature', time: '09:30–11:30', drive: '45 דק׳ מהבסיס',
+            desc: 'הליכה קלה וקצרה על גשרי עץ המובילה אל מעיינות טורקיז וירוק-אזמרגד עוצרי נשימה.',
+            badges: ['עגלה קלה/מנשא', 'שביל קצר', 'טבע ייחודי']
+          },
+          {
+            id: 'd8-jasna', name: 'קרנסקה גורה ואגם יאסנה (Lake Jasna)', coords: [46.477, 13.784],
+            category: 'nature', time: '12:00–16:00', drive: '10 דק׳ מזלנצי',
+            desc: 'אגם הררי פוטוגני במיוחד, פסל היעל המפורסם, בתי קפה ומסלול הליכה שטוח + גינת שעשועים נהדרת לילדים.',
+            badges: ['גינת שעשועים', 'עגלה נוחה', 'נוף הרים']
+          }
+        ]
+      },
+      {
+        day: 9, date: '25.08.2027', weekday: 'ד׳', baseType: 'slovenia',
+        title: 'רמת וליקה פלנינה + יום קניות BTC',
+        summary: 'בוקר אלפיני בכפר רועים היסטורי ואחה"צ קניות ממוזגות בלובליאנה.',
+        waypoints: [BASES.sloveniaBase.coords, [46.2947, 14.6512], [46.0663, 14.5446], BASES.sloveniaBase.coords],
+        places: [
+          {
+            id: 'd9-velika', name: 'רמת וליקה פלנינה (Velika Planina)', coords: [46.2947, 14.6512],
+            category: 'nature', time: '09:00–13:00', drive: '50 דק׳ מהבסיס',
+            desc: 'עלייה ברכבל לכפר רועים מסורתי עם בקתות עץ ציוריות, פרות באחו ומרחבי דשא פתוחים.',
+            badges: ['מנשא מומלץ', 'רכבל', 'מרחבים פתוחים']
+          },
+          {
+            id: 'd9-btc', name: 'קניות: BTC City / Citypark לובליאנה', coords: [46.0663, 14.5446],
+            category: 'shopping', time: '14:30–18:30', drive: '45 דק׳ מוליקה פלנינה',
+            desc: 'מתחם הקניות המרכזי של סלובניה — ממוזג, ענק ונוח עם חניה חינמית: Zara, Primark, H&M, Mango, Decathlon ועוד.',
+            badges: ['ממוזג', 'מחירים נוחים', 'עגלה נוחה']
+          }
+        ]
+      },
+      {
+        day: 10, date: '26.08.2027', weekday: 'ה׳', baseType: 'slovenia',
+        title: 'מערת פוסטוינה וטירת פרדיאמה',
+        summary: 'רכבת תת-קרקעית במערת נטיפים ענקית וטירה על מצוק.',
+        waypoints: [BASES.sloveniaBase.coords, [45.783, 14.2039], [45.8156, 14.1268], BASES.sloveniaBase.coords],
+        places: [
+          {
+            id: 'd10-postojna', name: 'מערת פוסטוינה (Postojna Cave)', coords: [45.783, 14.2039],
+            category: 'nature', time: '10:00–13:00', drive: '~1:10 שע׳ מהבסיס',
+            desc: 'נסיעה חווייתית ברכבת תת-קרקעית לתוך אחת ממערות הנטיפים הגדולות באירופה — מלהיב מאוד גם לגיל 4!',
+            badges: ['רכבת במערה', 'קריר (10°)', 'חוויה ייחודית']
+          },
+          {
+            id: 'd10-predjama', name: 'טירת פרדיאמה (Predjama Castle)', coords: [45.8156, 14.1268],
+            category: 'city', time: '13:30–15:00', drive: '15 דק׳ מפוסטוינה',
+            desc: 'טירת אבירים דרמטית הבנויה ממש בתוך לוע של מערה בצלע המצוק. מומלץ לתצפית מבחוץ וגלידה.',
+            badges: ['תצפית מרשימה', 'עגלה בחוץ']
+          }
+        ]
+      },
+      {
+        day: 11, date: '27.08.2027', weekday: 'ו׳', baseType: 'venice',
+        title: 'מעבר לאזור ונציה + עיירת הכוכב פלמנובה',
+        summary: 'פרידה מסלובניה, עצירת פיצה ומשחקים ב-Palmanova והתמקמות בונטו.',
+        waypoints: [BASES.sloveniaBase.coords, [45.9056, 13.3101], [45.6669, 12.2430], BASES.veniceBase.coords],
+        places: [
+          {
+            id: 'd11-palmanova', name: 'פלמנובה (Palmanova)', coords: [45.9056, 13.3101],
+            category: 'stopover', time: '11:00–13:30', drive: '~1:30 שע׳ מהבסיס',
+            desc: 'עיירה מבוצרת בצורת כוכב עם כיכר ענקית ושטוחה שבה הילדים יכולים לרוץ בחופשיות, גינת שעשועים ופיצריות נהדרות.',
+            badges: ['עגלה נוחה', 'גינת שעשועים', 'קרוב ל-A4']
+          },
+          {
+            id: 'd11-treviso', name: 'טרוויזו (Treviso) – ערב נינוח', coords: [45.6669, 12.2430],
+            category: 'city', time: '17:00–19:00', drive: '15 דק׳ מבסיס 2',
+            desc: 'עיירה מקסימה עם תעלות קטנות, סמטאות אלגנטיות וגלידריות מעולות לערב הראשון באיטליה.',
+            badges: ['עגלה נוחה', 'גלידה ואווירה']
+          }
+        ]
+      },
+      {
+        day: 12, date: '28.08.2027', weekday: 'ש׳', baseType: 'venice',
+        title: 'יום בוונציה העתיקה',
+        summary: 'רכבת ישירה לעיר התעלות, ריאלטו, סן מרקו ושייט בוואפורטו.',
+        waypoints: [BASES.veniceBase.coords, [45.4342, 12.3385], BASES.veniceBase.coords],
+        places: [
+          {
+            id: 'd12-venice', name: 'ונציה – ריאלטו וכיכר סן מרקו', coords: [45.4342, 12.3385],
+            category: 'city', time: '09:30–16:30', drive: '20–25 דק׳ ברכבת',
+            desc: 'הגעה נוחה ברכבת לתחנת Santa Lucia, שייט בוואפורטו בתעלה הגדולה, סמטאות, גשר ריאלטו וכיכר סן מרקו.',
+            badges: ['מנשא לגשרים', 'רכבת ישירה', 'ואפורטו']
+          }
+        ]
+      },
+      {
+        day: 13, date: '29.08.2027', weekday: 'א׳', baseType: 'venice',
+        title: 'שמורת נהר הסילה ועיירות מוקפות חומה',
+        summary: 'שבילי עץ מוצלים עם ברבורים ושוק יום ראשון מקומי.',
+        waypoints: [BASES.veniceBase.coords, [45.643, 12.268], [45.648, 11.784], BASES.veniceBase.coords],
+        places: [
+          {
+            id: 'd13-sile', name: 'פארק הטבע נהר הסילה (Fiume Sile)', coords: [45.643, 12.268],
+            category: 'nature', time: '09:30–12:00', drive: '15 דק׳ מהבסיס',
+            desc: 'מסלול הליכה שטוח ומוצל לגמרי לאורך הנהר ועל גשרי עץ עם ברבורים, ברווזים ואווירה כפרית שלווה.',
+            badges: ['עגלה נוחה', 'מוצל ושטוח', 'חיות מים']
+          },
+          {
+            id: 'd13-cittadella', name: 'צ׳יטאדלה (Cittadella) – עיירת חומה', coords: [45.648, 11.784],
+            category: 'city', time: '14:00–17:30', drive: '45 דק׳ מהפארק',
+            desc: 'עיירה ימי-ביניימית עגולה ומוקפת חומה, שוק מקומי, בתי קפה ומדשאות מחוץ לחפיר.',
+            badges: ['שוק מקומי', 'עגלה נוחה', 'מיוחד']
+          }
+        ]
+      },
+      {
+        day: 14, date: '30.08.2027', weekday: 'ב׳', baseType: 'venice',
+        title: 'האיים מוראנו ובוראנו',
+        summary: 'ניפוח זכוכית במוראנו, בתים צבעוניים וגינת שעשועים בבוראנו.',
+        waypoints: [BASES.veniceBase.coords, [45.4586, 12.3568], [45.4853, 12.4167], BASES.veniceBase.coords],
+        places: [
+          {
+            id: 'd14-murano', name: 'האי מוראנו (Murano)', coords: [45.4586, 12.3568],
+            category: 'city', time: '10:00–12:00', drive: 'ואפורטו מהחוף/ונציה',
+            desc: 'האי המפורסם באומנות ניפוח הזכוכית — חוויה מרתקת וקצרה לילדים בסדנאות הצפייה.',
+            badges: ['סדנאות זכוכית', 'ואפורטו']
+          },
+          {
+            id: 'd14-burano', name: 'האי בוראנו (Burano)', coords: [45.4853, 12.4167],
+            category: 'city', time: '12:30–16:00', drive: '35 דק׳ במעבורת ממוראנו',
+            desc: 'האי הכי צבעוני באיטליה! רחובות שטוחים ונוחים לעגלה, גלידריות מצוינות וגינת שעשועים חמודה ליד הטיילת.',
+            badges: ['עגלה נוחה', 'צבעוני', 'גינת שעשועים']
+          }
+        ]
+      },
+      {
+        day: 15, date: '31.08.2027', weekday: 'ג׳', baseType: 'airport',
+        title: 'פארק סן ג׳וליאנו וחזרה לארץ',
+        summary: 'יום סיום רגוע במרחק 10 דק׳ מהשדה וטיסת ערב ב-22:05.',
+        waypoints: [BASES.veniceBase.coords, [45.4758, 12.2756], BASES.vce.coords],
+        places: [
+          {
+            id: 'd15-sangiu', name: 'פארק סן ג׳וליאנו (Parco San Giuliano)', coords: [45.4758, 12.2756],
+            category: 'park', time: '14:00–18:00', drive: '10 דק׳ משדה"ת VCE',
+            desc: 'פארק ענק מול הלגונה של ונציה עם מדשאות, שבילי הליכה לעגלה וגינות שעשועים נהדרות להוציא אנרגיה לפני הטיסה.',
+            badges: ['גינות שעשועים', 'קרוב לשדה"ת', 'עגלה נוחה']
+          },
+          {
+            id: 'd15-vce', name: 'החזרת רכב והמראה (22:05)', coords: BASES.vce.coords,
+            category: 'base', time: '19:00–22:05', drive: '10 דק׳ מהפארק',
+            desc: 'החזרת הרכב השכור ישירות בטרמינל, צ׳ק-אין בנחת וטיסה חזרה לישראל.',
+            badges: ['החזרת רכב', 'טיסת 22:05']
+          }
+        ]
+      }
+    ];
+
+    // Optional / Extra Attractions NOT in the main itinerary
+    const OPTIONAL_PLACES = [
+      {
+        id: 'opt-piran', name: 'פיראן (Piran) – החוף הסלובני', coords: [45.5283, 13.5681],
+        category: 'city', desc: 'עיירת חוף מקסימה בסגנון ונציאני עם טיילת ים ונוף מרהיב. חלופה מעולה ליום 10 (במקום פוסטוינה) אם מתחשק ים.',
+        drive: '~1:40 שע׳ מהבסיס בסלובניה', badges: ['חלופה ליום 10', 'אווירה ים-תיכונית', 'עגלה נוחה']
+      },
+      {
+        id: 'opt-cividale', name: 'צ׳יווידאלה דל פריולי (Cividale)', coords: [46.093, 13.431],
+        category: 'stopover', desc: 'עיירה עתיקה מעל נהר טורקיז עם גשר אבן דרמטי. חלופה שקטה לעצירת ביניים ביום 2 (במקום טירת מירמארה).',
+        drive: 'על הדרך מוונציה לסלובניה', badges: ['חלופת עצירה (יום 2)', 'גלידה ונהר']
+      },
+      {
+        id: 'opt-cona', name: 'שמורת Isola della Cona', coords: [45.744, 13.503],
+        category: 'nature', desc: 'שמורת טבע שלווה ליד טריאסטה עם סוסים חופשיים, תצפיות ציפורים ושבילים שטוחים. חלופת טבע לעצירת מעבר.',
+        drive: 'ליד כביש A4', badges: ['חלופת עצירה', 'טבע וסוסים', 'עגלה נוחה']
+      },
+      {
+        id: 'opt-noventa', name: 'Noventa di Piave Designer Outlet', coords: [45.668, 12.548],
+        category: 'shopping', desc: 'אאוטלט מותגי מעצבים (Levi’s, Nike, Tommy Hilfiger) בהנחות סוף עונה. מתחם פתוח (פחות ממוזג בקיץ).',
+        drive: '35 דק׳ מבסיס 2', badges: ['קניות מותגים', 'מתחם פתוח']
+      },
+      {
+        id: 'opt-navedevero', name: 'קניון Nave de Vero (מסטרה)', coords: [45.469, 12.208],
+        category: 'shopping', desc: 'קניון גדול וממוזג ליד מסטרה — גיבוי מצוין ליום חם במיוחד או גשום באזור ונציה.',
+        drive: '15 דק׳ מבסיס 2', badges: ['ממוזג', 'גיבוי למזג אוויר']
+      },
+      {
+        id: 'opt-skocjan', name: 'מערות שקוציאן (Škocjan Caves)', coords: [45.663, 13.989],
+        category: 'nature', desc: 'אתר מורשת אונסק"ו עם קניון תת-קרקעי אדיר. יותר מדרגות והליכה מאשר פוסטוינה — דורש מנשא.',
+        drive: '~1:15 שע׳ מהבסיס בסלובניה', badges: ['חלופה לפוסטוינה', 'מנשא חובה']
+      },
+      {
+        id: 'opt-brdo', name: 'פארק ברדו (Brdo Park)', coords: [46.278, 14.374],
+        category: 'park', desc: 'פארק אחוזה מלכותי ושקט עם אגמים, ברווזים ושבילים מושלמים לעגלה קרוב לקראן.',
+        drive: '20 דק׳ מהבסיס בסלובניה', badges: ['עגלה נוחה מאוד', 'שלווה']
+      },
+      {
+        id: 'opt-bledcastle', name: 'טירת בלד (Bled Castle)', coords: [46.370, 14.101],
+        category: 'city', desc: 'טירה ימי-ביניימית על מצוק מעל אגם בלד עם נוף בלתי נשכח (יש קצת מדרגות).',
+        drive: '15 דק׳ מהבסיס בסלובניה', badges: ['נוף מרהיב', 'טירה']
+      },
+      {
+        id: 'opt-zoo', name: 'גן החיות של לובליאנה', coords: [46.052, 14.472],
+        category: 'park', desc: 'גן חיות נעים, ירוק וידידותי למשפחות ממש ליד פארק טיבולי בלובליאנה.',
+        drive: '35 דק׳ מהבסיס בסלובניה', badges: ['קרוב לטיבולי', 'חיות וילדים']
+      },
+      {
+        id: 'opt-savica', name: 'מפל סאביצה (Slap Savica)', coords: [46.290, 13.797],
+        category: 'nature', desc: 'המפל המפורסם ליד אגם בוהיני. יפהפה אך דורש טיפוס של כ-500 מדרגות (מנשא חובה).',
+        drive: '45 דק׳ מהבסיס בסלובניה', badges: ['מדרגות רבות', 'מנשא חובה']
+      },
+      {
+        id: 'opt-rovinj', name: 'רוביני (Rovinj), איסטריה – קרואטיה', coords: [45.0812, 13.6387],
+        category: 'city', desc: 'עיירת החוף המפורסמת בקרואטיה שדיברנו עליה כחלופה של 3 בסיסים — סמטאות אבן, ים ופארק יער Zlatni Rt.',
+        drive: '~2:20 שע׳ מהבסיס בסלובניה', badges: ['אופציית בסיס 3', 'קרואטיה / ים']
+      }
+    ];
+
+    // =========================================================================
+    // 2. MAP INITIALIZATION & LAYERS
+    // =========================================================================
+
+    const map = L.map('map', {
+      center: [45.92, 13.55],
+      zoom: 8,
+      zoomControl: false
+    });
+
+    // Clean CartoDB Voyager Tiles (soft modern map aesthetic) with API key
+    L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5v6l_1_30ccbd4db2c07f7d6dd49388', {
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+      maxZoom: 20
+    }).addTo(map);
+
+    L.control.zoom({ position: 'topleft' }).addTo(map);
+
+    // Layer Groups
+    const mainRouteLayer = L.layerGroup().addTo(map);
+    const activeRouteLayer = L.layerGroup().addTo(map);
+    const mainMarkersLayer = L.layerGroup().addTo(map);
+    const optionalMarkersLayer = L.layerGroup(); // hidden by default
+
+    const allMarkerRefs = [];
+    const routeSegments = []; // stores { day, coords, color, polyline }
+    const activeCategories = new Set(Object.keys(CATEGORIES));
+
+    // Helper: Build rich HTML tooltip
+    function buildTooltipHTML(item, subtitle = '', isOptional = false) {
+      const cat = CATEGORIES[item.category] || CATEGORIES.city;
+      const headerBg = isOptional ? 'bg-violet-600' : 'bg-slate-900';
+      const badgeHtml = (item.badges || []).map(b =>
+        `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">${b}</span>`
+      ).join('');
+
+      return `
+        <div class="overflow-hidden">
+          <div class="${headerBg} text-white px-3 py-2 flex items-center justify-between gap-2">
+            <div class="font-bold text-xs leading-snug">${cat.icon} ${item.name}</div>
+            ${isOptional ? '<span class="text-[9px] bg-white/20 px-1.5 py-0.5 rounded font-bold shrink-0">אופציה</span>' : ''}
+          </div>
+          <div class="p-3 space-y-1.5">
+            ${subtitle ? `<div class="text-[11px] font-bold text-emerald-700">${subtitle}</div>` : ''}
+            <p class="text-[11px] text-slate-600 leading-relaxed">${item.desc}</p>
+            ${item.drive ? `<div class="text-[10px] font-semibold text-slate-500">🚗 ${item.drive}</div>` : ''}
+            <div class="flex flex-wrap gap-1 pt-1">${badgeHtml}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Helper: Create custom Leaflet DivIcon
+    function createMarkerIcon(category, isBase = false, isOptional = false, label = '') {
+      const cat = CATEGORIES[category] || CATEGORIES.city;
+      const size = isBase ? 38 : 30;
+      const classes = `custom-marker ${isBase ? 'marker-base' : ''} ${isOptional ? 'marker-optional' : ''}`;
+      return L.divIcon({
+        className: '',
+        html: `<div class="${classes}" style="width:${size}px;height:${size}px;background:${isOptional ? '#f5f3ff' : cat.color};font-size:${isBase ? '17px' : '14px'};">
+                 ${label || cat.icon}
+               </div>`,
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2]
+      });
+    }
+
+    // Open Floating Detail Panel
+    function openDetailPanel(item, subtitle = '', isOptional = false) {
+      const cat = CATEGORIES[item.category] || CATEGORIES.city;
+      const panel = document.getElementById('detailPanel');
+      document.getElementById('dpIcon').textContent = cat.icon;
+      document.getElementById('dpIcon').style.backgroundColor = isOptional ? '#ede9fe' : cat.bg;
+      document.getElementById('dpIcon').style.color = isOptional ? '#6d28d9' : cat.color;
+
+      const badge = document.getElementById('dpBadge');
+      badge.textContent = isOptional ? 'אטרקציה אופציונלית (מחוץ למסלול)' : subtitle || cat.label;
+      badge.className = `inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mb-1 ${
+        isOptional ? 'bg-violet-100 text-violet-800' : 'bg-emerald-100 text-emerald-800'
+      }`;
+
+      document.getElementById('dpTitle').textContent = item.name;
+      document.getElementById('dpDesc').textContent = item.desc;
+
+      let metaHtml = `<div><span class="font-bold text-slate-800">קטגוריה:</span> ${cat.label}</div>`;
+      if (item.time) metaHtml += `<div><span class="font-bold text-slate-800">שעות מוצעות:</span> ${item.time}</div>`;
+      if (item.drive) metaHtml += `<div><span class="font-bold text-slate-800">נסיעה:</span> ${item.drive}</div>`;
+      document.getElementById('dpMeta').innerHTML = metaHtml;
+
+      document.getElementById('dpTags').innerHTML = (item.badges || []).map(b =>
+        `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">${b}</span>`
+      ).join('');
+
+      panel.classList.remove('hidden');
+    }
+
+    document.getElementById('closeDetailBtn').addEventListener('click', () => {
+      document.getElementById('detailPanel').classList.add('hidden');
+    });
+
+    // Render Bases Markers
+    Object.values(BASES).forEach(base => {
+      const marker = L.marker(base.coords, {
+        icon: createMarkerIcon('base', true, false, base.id === 'base-vce' ? '✈️' : '🏡'),
+        zIndexOffset: 500
+      });
+      const sub = `${base.date} • ${base.time}`;
+      marker.bindTooltip(buildTooltipHTML(base, sub, false), {
+        className: 'rich-tooltip', direction: 'top', offset: [0, -18], sticky: false
+      });
+      marker.on('click', () => openDetailPanel(base, sub, false));
+      marker.addTo(mainMarkersLayer);
+      allMarkerRefs.push({ marker, category: 'base', isOptional: false, day: base.day });
+    });
+
+    // Render Main Route Segments & Day Attractions
+    DAYS_DATA.forEach(dayObj => {
+      const segColor = BASE_COLORS[dayObj.baseType];
+      const poly = L.polyline(dayObj.waypoints, {
+        color: segColor,
+        weight: 4,
+        opacity: 0.72,
+        dashArray: dayObj.day === 12 || dayObj.day === 14 ? '6, 8' : null,
+        lineJoin: 'round'
+      }).addTo(mainRouteLayer);
+
+      routeSegments.push({ day: dayObj.day, coords: dayObj.waypoints, color: segColor, polyline: poly });
+
+      dayObj.places.forEach(place => {
+        // Avoid duplicating VCE/night1 base exact icons on top of base markers
+        if (place.id === 'd1-vce' || place.id === 'd1-hotel' || place.id === 'd15-vce') return;
+
+        const marker = L.marker(place.coords, {
+          icon: createMarkerIcon(place.category, false, false)
+        });
+        const sub = `יום ${dayObj.day} (${dayObj.date}) • ${place.time}`;
+        marker.bindTooltip(buildTooltipHTML(place, sub, false), {
+          className: 'rich-tooltip', direction: 'top', offset: [0, -15]
+        });
+        marker.on('click', () => openDetailPanel(place, sub, false));
+        marker.addTo(mainMarkersLayer);
+        allMarkerRefs.push({ marker, category: place.category, isOptional: false, day: dayObj.day });
+      });
+    });
+
+    // Render Optional / Extra Attractions
+    OPTIONAL_PLACES.forEach(place => {
+      const marker = L.marker(place.coords, {
+        icon: createMarkerIcon(place.category, false, true)
+      });
+      marker.bindTooltip(buildTooltipHTML(place, 'אטרקציה חלופית / נוספת', true), {
+        className: 'rich-tooltip', direction: 'top', offset: [0, -15]
+      });
+      marker.on('click', () => openDetailPanel(place, 'אופציה נוספת', true));
+      marker.addTo(optionalMarkersLayer);
+      allMarkerRefs.push({ marker, category: place.category, isOptional: true, day: null });
+    });
+
+    // =========================================================================
+    // 3. SIDEBAR: ITINERARY LIST & FILTERS
+    // =========================================================================
+
+    const itineraryEl = document.getElementById('tab-itinerary');
+    DAYS_DATA.forEach(d => {
+      const dotColor = BASE_COLORS[d.baseType];
+      const card = document.createElement('button');
+      card.dataset.day = d.day;
+      card.className = `day-card w-full text-right p-3 rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:shadow-md transition flex flex-col gap-1`;
+      card.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${dotColor}"></span>
+            <span class="text-xs font-extrabold text-slate-900">יום ${d.day} • ${d.date} (${d.weekday})</span>
+          </div>
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+            ${d.baseType === 'slovenia' ? 'סלובניה' : d.baseType === 'venice' ? 'ונציה/ונטו' : 'טיסה'}
+          </span>
+        </div>
+        <div class="text-xs font-bold text-slate-800">${d.title}</div>
+        <div class="text-[11px] text-slate-500 leading-snug">${d.summary}</div>
+      `;
+      card.addEventListener('click', () => {
+        stopAnimation();
+        focusDay(d.day);
+        if (window.innerWidth < 768) {
+          document.getElementById('sidebar').classList.add('closed');
+        }
+      });
+      itineraryEl.appendChild(card);
+    });
+
+    // Build Category Filters
+    const catContainer = document.getElementById('categoryFilters');
+    Object.entries(CATEGORIES).forEach(([key, cfg]) => {
+      const btn = document.createElement('button');
+      btn.dataset.cat = key;
+      btn.className = `cat-filter-btn flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-bold transition bg-emerald-50 border-emerald-300 text-slate-800`;
+      btn.innerHTML = `<span>${cfg.icon}</span><span class="truncate">${cfg.label}</span>`;
+      btn.addEventListener('click', () => {
+        if (activeCategories.has(key)) {
+          activeCategories.delete(key);
+          btn.className = `cat-filter-btn flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-bold transition bg-white border-slate-200 text-slate-400`;
+        } else {
+          activeCategories.add(key);
+          btn.className = `cat-filter-btn flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-bold transition bg-emerald-50 border-emerald-300 text-slate-800`;
+        }
+        applyMarkerFilters();
+      });
+      catContainer.appendChild(btn);
+    });
+
+    function applyMarkerFilters() {
+      allMarkerRefs.forEach(ref => {
+        const showCat = activeCategories.has(ref.category);
+        if (ref.isOptional) {
+          if (showCat && optionalMarkersLayer.hasLayer(ref.marker) === false) {
+            optionalMarkersLayer.addLayer(ref.marker);
+          } else if (!showCat && optionalMarkersLayer.hasLayer(ref.marker)) {
+            optionalMarkersLayer.removeLayer(ref.marker);
+          }
+        } else {
+          if (showCat && mainMarkersLayer.hasLayer(ref.marker) === false) {
+            mainMarkersLayer.addLayer(ref.marker);
+          } else if (!showCat && mainMarkersLayer.hasLayer(ref.marker)) {
+            mainMarkersLayer.removeLayer(ref.marker);
+          }
+        }
+      });
+    }
+
+    // Sidebar Tabs Toggle
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.className = 'tab-btn flex-1 py-2 text-xs font-bold rounded-xl text-slate-600 hover:bg-white/60 transition';
+        });
+        btn.className = 'tab-btn flex-1 py-2 text-xs font-bold rounded-xl bg-white text-slate-900 shadow-sm transition';
+        const target = btn.dataset.tab;
+        document.getElementById('tab-itinerary').classList.toggle('hidden', target !== 'itinerary');
+        document.getElementById('tab-filters').classList.toggle('hidden', target !== 'filters');
+      });
+    });
+
+    // Mobile Sidebar Toggle
+    const sidebar = document.getElementById('sidebar');
+    if (window.innerWidth < 768) sidebar.classList.add('closed');
+    document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
+      sidebar.classList.toggle('closed');
+    });
+
+    // Layer Toggles
+    const toggleMainRoute = document.getElementById('toggleMainRoute');
+    toggleMainRoute.addEventListener('change', () => {
+      if (toggleMainRoute.checked) map.addLayer(mainRouteLayer);
+      else map.removeLayer(mainRouteLayer);
+    });
+
+    const toggleOptional = document.getElementById('toggleOptional');
+    const headerOptionalToggle = document.getElementById('headerOptionalToggle');
+    const optionalDot = document.getElementById('optionalDot');
+
+    function setOptionalVisibility(show) {
+      toggleOptional.checked = show;
+      if (show) {
+        map.addLayer(optionalMarkersLayer);
+        optionalDot.className = 'w-2.5 h-2.5 rounded-full bg-violet-600 shadow-sm transition';
+        headerOptionalToggle.classList.add('ring-2', 'ring-violet-300');
+      } else {
+        map.removeLayer(optionalMarkersLayer);
+        optionalDot.className = 'w-2.5 h-2.5 rounded-full bg-violet-300 transition';
+        headerOptionalToggle.classList.remove('ring-2', 'ring-violet-300');
+      }
+    }
+    toggleOptional.addEventListener('change', () => setOptionalVisibility(toggleOptional.checked));
+    headerOptionalToggle.addEventListener('click', () => setOptionalVisibility(!toggleOptional.checked));
+
+    // =========================================================================
+    // 4. FOCUS DAY & ANIMATED ROUTE PLAYBACK (Moving Car + Glowing Line)
+    // =========================================================================
+
+    const daySlider = document.getElementById('daySlider');
+    const timelineLabel = document.getElementById('timelineLabel');
+    const timelineDate = document.getElementById('timelineDate');
+    const activeDayBanner = document.getElementById('activeDayBanner');
+
+    function focusDay(dayNum) {
+      daySlider.value = dayNum;
+      activeRouteLayer.clearLayers();
+
+      // Highlight selected card in sidebar
+      document.querySelectorAll('.day-card').forEach(c => {
+        const isSel = Number(c.dataset.day) === dayNum;
+        c.classList.toggle('ring-2', isSel);
+        c.classList.toggle('ring-emerald-500', isSel);
+        c.classList.toggle('bg-emerald-50/40', isSel);
+        if (isSel) c.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+
+      if (dayNum === 0) {
+        // Show full route
+        timelineLabel.textContent = 'כל המסלול (ימים 1–15)';
+        timelineDate.textContent = '17.08–31.08.2027';
+        activeDayBanner.classList.add('hidden');
+        routeSegments.forEach(seg => seg.polyline.setStyle({ opacity: 0.72, weight: 4 }));
+        map.flyToBounds(L.latLngBounds([BASES.vce.coords, [46.4926, 13.7376], [46.2947, 14.6512], [45.648, 11.784]]), {
+          padding: [55, 55], duration: 0.9
+        });
+        return;
+      }
+
+      const dayObj = DAYS_DATA.find(d => d.day === dayNum);
+      if (!dayObj) return;
+
+      timelineLabel.textContent = `יום ${dayObj.day}: ${dayObj.title}`;
+      timelineDate.textContent = `${dayObj.date} (${dayObj.weekday})`;
+
+      // Show top-right active banner
+      document.getElementById('adbDot').style.background = BASE_COLORS[dayObj.baseType];
+      document.getElementById('adbTitle').textContent = `יום ${dayObj.day} (${dayObj.date}) • ${dayObj.title}`;
+      document.getElementById('adbSubtitle').textContent = dayObj.summary;
+      activeDayBanner.classList.remove('hidden');
+
+      // Dim other route segments, highlight current day
+      routeSegments.forEach(seg => {
+        if (seg.day === dayNum) {
+          seg.polyline.setStyle({ opacity: 0.95, weight: 6 });
+        } else {
+          seg.polyline.setStyle({ opacity: 0.2, weight: 3 });
+        }
+      });
+
+      // Draw glowing highlight polyline
+      const glow = L.polyline(dayObj.waypoints, {
+        color: BASE_COLORS[dayObj.baseType],
+        weight: 6,
+        opacity: 1,
+        className: 'active-route-glow'
+      }).addTo(activeRouteLayer);
+
+      const bounds = L.latLngBounds(dayObj.waypoints);
+      map.flyToBounds(bounds, { padding: [90, 90], maxZoom: 12, duration: 0.9 });
+    }
+
+    daySlider.addEventListener('input', () => {
+      stopAnimation();
+      focusDay(Number(daySlider.value));
+    });
+
+    // Animation Engine (Traces the entire 15-day trip smoothly with a moving car icon)
+    const carIcon = L.divIcon({
+      className: 'car-marker-icon',
+      html: '🚗',
+      iconSize: [38, 38],
+      iconAnchor: [19, 19]
+    });
+
+    let carMarker = null;
+    let isPlaying = false;
+    let animFrameId = null;
+    let animSegmentIdx = 0;
+    let animProgress = 0; // 0..1 inside current segment leg
+    let drawnPoints = [];
+    let animTrail = null;
+
+    // Flatten legs across all 15 days
+    const flatLegs = [];
+    DAYS_DATA.forEach(d => {
+      for (let i = 0; i < d.waypoints.length - 1; i++) {
+        flatLegs.push({
+          day: d.day,
+          from: d.waypoints[i],
+          to: d.waypoints[i + 1],
+          color: BASE_COLORS[d.baseType],
+          isFerry: d.day === 12 || d.day === 14
+        });
+      }
+    });
+
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const playIcon = document.getElementById('playIcon');
+    const playText = document.getElementById('playText');
+    const speedSelect = document.getElementById('speedSelect');
+
+    function startAnimation() {
+      if (isPlaying) return;
+      isPlaying = true;
+      playIcon.textContent = '⏸';
+      playText.textContent = 'השהה';
+
+      // Clear previous highlights if starting fresh
+      if (animSegmentIdx >= flatLegs.length) {
+        resetAnimationState();
+      }
+
+      if (!carMarker) {
+        carMarker = L.marker(flatLegs[0].from, { icon: carIcon, zIndexOffset: 2000 }).addTo(map);
+      }
+
+      let lastTime = performance.now();
+      let currentReportedDay = -1;
+
+      function step(now) {
+        if (!isPlaying) return;
+        const dt = (now - lastTime) / 1000;
+        lastTime = now;
+
+        const speed = Number(speedSelect.value) || 1;
+        const leg = flatLegs[animSegmentIdx];
+
+        if (!leg) {
+          stopAnimation();
+          timelineLabel.textContent = 'המסלול הושלם! (15 ימים)';
+          return;
+        }
+
+        // Update UI banner/slider when moving into a new day
+        if (leg.day !== currentReportedDay) {
+          currentReportedDay = leg.day;
+          const dObj = DAYS_DATA.find(d => d.day === leg.day);
+          daySlider.value = leg.day;
+          timelineLabel.textContent = `יום ${dObj.day}: ${dObj.title}`;
+          timelineDate.textContent = `${dObj.date}`;
+          document.getElementById('adbDot').style.background = BASE_COLORS[dObj.baseType];
+          document.getElementById('adbTitle').textContent = `יום ${dObj.day} (${dObj.date}) • ${dObj.title}`;
+          document.getElementById('adbSubtitle').textContent = dObj.summary;
+          activeDayBanner.classList.remove('hidden');
+
+          // Update icon between car and boat for Venice islands
+          carMarker.setIcon(L.divIcon({
+            className: 'car-marker-icon',
+            html: leg.isFerry ? '⛴️' : '🚗',
+            iconSize: [38, 38],
+            iconAnchor: [19, 19]
+          }));
+        }
+
+        // Progress along leg
+        animProgress += dt * 0.55 * speed;
+        const t = Math.min(animProgress, 1);
+        const lat = leg.from[0] + (leg.to[0] - leg.from[0]) * t;
+        const lng = leg.from[1] + (leg.to[1] - leg.from[1]) * t;
+
+        carMarker.setLatLng([lat, lng]);
+        map.panTo([lat, lng], { animate: false });
+
+        // Draw animated glowing trail
+        if (!animTrail) {
+          animTrail = L.polyline([[lat, lng]], {
+            color: '#059669',
+            weight: 5,
+            opacity: 0.9,
+            className: 'active-route-glow'
+          }).addTo(activeRouteLayer);
+        } else {
+          animTrail.addLatLng([lat, lng]);
+        }
+
+        if (t >= 1) {
+          animProgress = 0;
+          animSegmentIdx++;
+        }
+
+        animFrameId = requestAnimationFrame(step);
+      }
+
+      animFrameId = requestAnimationFrame(step);
+    }
+
+    function stopAnimation() {
+      isPlaying = false;
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      playIcon.textContent = '▶';
+      playText.textContent = 'הפעל מסלול';
+    }
+
+    function resetAnimationState() {
+      stopAnimation();
+      animSegmentIdx = 0;
+      animProgress = 0;
+      animTrail = null;
+      activeRouteLayer.clearLayers();
+      if (carMarker) {
+        map.removeLayer(carMarker);
+        carMarker = null;
+      }
+      focusDay(0);
+    }
+
+    playPauseBtn.addEventListener('click', () => {
+      if (isPlaying) stopAnimation();
+      else startAnimation();
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', resetAnimationState);
+
+    // Initial view fit
+    focusDay(0);
+  </script>
+</body>
+</html>
